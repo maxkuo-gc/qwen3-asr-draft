@@ -1,0 +1,7 @@
+qwen3-asr-draft
+Copyright 2026 Max Kuo
+
+The decoder blocks of the draft model, the rotary position embedding and the way the decoder layers are run
+follow Qwen3-ASR, https://github.com/Qwen/Qwen3-ASR, Copyright The Qwen team, licensed under the Apache
+License 2.0. Recordings longer than 30 seconds are cut with Silero VAD, https://github.com/snakers4/silero-vad,
+licensed under the MIT License, which is an optional dependency.
