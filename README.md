@@ -12,7 +12,7 @@ Ten minutes of a four-person meeting from AliMeeting, a corpus not used for trai
 
 [![Qwen3-ASR-0.6B-zh-TW on an RTX 3060 Ti, without and with the draft model](docs/media/rtx3060ti-0.6b-k5.gif)](https://huggingface.co/Maxkuo/Qwen3-ASR-0.6B-zh-TW-draft/blob/main/demo-rtx3060ti-k5.mp4)
 
-The same meeting with Qwen3-ASR-0.6B-zh-TW: 69.8 s without the draft model and 38.5 s with 5 guesses per round, 132 of the 144 segments identical (the others differ by one to four characters), 1.58 Wh and 0.96 Wh ([video](https://huggingface.co/Maxkuo/Qwen3-ASR-0.6B-zh-TW-draft/blob/main/demo-rtx3060ti-k5.mp4)).
+The same meeting with Qwen3-ASR-0.6B-zh-TW: 68.3 s without the draft model and 38.3 s with 5 guesses per round, 133 of the 144 segments identical (the others differ by one to four characters), 1.59 Wh and 0.97 Wh ([video](https://huggingface.co/Maxkuo/Qwen3-ASR-0.6B-zh-TW-draft/blob/main/demo-rtx3060ti-k5.mp4)).
 
 ## Results
 
@@ -20,14 +20,14 @@ Decoding time of [Qwen3-ASR-0.6B-zh-TW](https://huggingface.co/Maxkuo/Qwen3-ASR-
 
 | Test set, 50 segments | 0.6B without draft | 0.6B, 5 guesses | 1.7B without draft | 1.7B, 5 guesses |
 |---|---|---|---|---|
-| Mandarin meetings, far-field (AliMeeting) | 29.3 s | 13.6 s, **2.15x** | 28.9 s | 12.2 s, **2.37x** |
-| Mandarin meeting (AISHELL-4 test) | 56.1 s | 26.5 s, **2.12x** | 59.1 s | 22.1 s, **2.67x** |
-| English meetings (AMI) | 18.7 s | 9.8 s, **1.91x** | 17.7 s | 8.0 s, **2.22x** |
-| Taiwan Mandarin, read (Common Voice 19 test) | 11.6 s | 4.6 s, **2.52x** | 12.3 s | 4.4 s, **2.81x** |
+| Mandarin meetings, far-field (AliMeeting) | 28.9 s | 13.3 s, **2.16x** | 28.9 s | 12.2 s, **2.37x** |
+| Mandarin meeting (AISHELL-4 test) | 56.7 s | 26.4 s, **2.15x** | 59.1 s | 22.1 s, **2.67x** |
+| English meetings (AMI) | 18.1 s | 9.9 s, **1.83x** | 17.7 s | 8.0 s, **2.22x** |
+| Taiwan Mandarin, read (Common Voice 19 test) | 11.6 s | 4.6 s, **2.51x** | 12.3 s | 4.4 s, **2.81x** |
 
-With 7 guesses the 1.7B model gets 2.25–3.28x. 72 to 100% of the segments gave identical tokens; the others differ by a word or two where two choices are almost tied, because reading several tokens at once rounds bfloat16 numbers differently. Over all 913 AMI and 300 Common Voice sentences, the error rate with the draft model was within 0.15 points of the error rate without it, in both directions.
+On the first 100 test clips of the NTU machine learning lectures (Taiwan Mandarin with English terms, not used for training) the 0.6B model got **2.87x** (28.1 s to 9.8 s). With 7 guesses the 1.7B model gets 2.25–3.28x. 74 to 100% of the segments gave identical tokens; the others differ by a word or two where two choices are almost tied, because reading several tokens at once rounds bfloat16 numbers differently. Over all 913 AMI and 300 Common Voice sentences, the error rate with the draft model was within 0.15 points of the error rate without it, in both directions.
 
-On an Apple M5 (MLX, 8-bit Qwen, float16 draft model, the loop of [examples/mlx_try.py](examples/mlx_try.py)), 2 or 3 guesses were best and decoding got 1.6 to 1.9 times as fast for both sizes. More guesses do not pay there: reading 6 positions at once costs noticeably more than reading 4. In an engine with less overhead per round, such as vLLM, or with several segments decoded together, the gain is smaller.
+On an Apple M5 (MLX, 8-bit Qwen, float16 draft model, the loop of [examples/mlx_try.py](examples/mlx_try.py)), 2 or 3 guesses were best and decoding got 1.6 to 2.1 times as fast for both sizes (2.2 times on the NTU lecture clips with the 0.6B model). More guesses do not pay there: reading 6 positions at once costs noticeably more than reading 4. In an engine with less overhead per round, such as vLLM, or with several segments decoded together, the gain is smaller.
 
 ## Try it
 
