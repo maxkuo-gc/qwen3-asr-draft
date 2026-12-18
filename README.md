@@ -6,6 +6,14 @@ This repository contains the complete training recipe for draft models of [Qwen3
 
 [繁體中文](README.zh-TW.md) · [Training guide](docs/training.md) · Released models: [0.6B](https://huggingface.co/Maxkuo/Qwen3-ASR-0.6B-zh-TW-draft), [1.7B](https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-draft)
 
+[![Qwen3-ASR-1.7B-zh-TW on an RTX 3060 Ti, without and with the draft model](docs/media/rtx3060ti-1.7b-k5.gif)](https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-draft/blob/main/demo-rtx3060ti-k5.mp4)
+
+Ten minutes of a four-person meeting from AliMeeting, a corpus not used for training, cut into 144 speech segments and replayed in real time: Qwen3-ASR-1.7B-zh-TW took 70.3 s without the draft model and 35.8 s with 5 guesses per round. 137 of the 144 segments gave identical output; in the other 7, a few words differ, because bfloat16 rounding can swap two almost tied tokens and the next words can then follow a different path. The card used 2.59 Wh and 1.30 Wh. These times include the audio encoder; the [video](https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-draft/blob/main/demo-rtx3060ti-k5.mp4) has the details.
+
+[![Qwen3-ASR-0.6B-zh-TW on an RTX 3060 Ti, without and with the draft model](docs/media/rtx3060ti-0.6b-k5.gif)](https://huggingface.co/Maxkuo/Qwen3-ASR-0.6B-zh-TW-draft/blob/main/demo-rtx3060ti-k5.mp4)
+
+The same meeting with Qwen3-ASR-0.6B-zh-TW: 69.8 s without the draft model and 38.5 s with 5 guesses per round, 132 of the 144 segments identical (the others differ by one to four characters), 1.58 Wh and 0.96 Wh ([video](https://huggingface.co/Maxkuo/Qwen3-ASR-0.6B-zh-TW-draft/blob/main/demo-rtx3060ti-k5.mp4)).
+
 ## Results
 
 Decoding time of [Qwen3-ASR-0.6B-zh-TW](https://huggingface.co/Maxkuo/Qwen3-ASR-0.6B-zh-TW) and [Qwen3-ASR-1.7B-zh-TW](https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW) with their released draft models on an NVIDIA GeForce RTX 3060 Ti in bfloat16, one segment at a time, 50 segments from each of four test sets that were not used for training. Meeting segments are cut at speech boundaries (median about 3.5 s). Decoding time only, one run each; the audio encoder takes the same time with and without a draft model.

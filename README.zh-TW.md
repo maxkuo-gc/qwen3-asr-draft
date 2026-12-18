@@ -6,6 +6,14 @@
 
 [English](README.md) · [訓練說明（英文）](docs/training.md) · 訓練好的模型：[0.6B](https://huggingface.co/Maxkuo/Qwen3-ASR-0.6B-zh-TW-draft)、[1.7B](https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-draft)
 
+[![Qwen3-ASR-1.7B-zh-TW 在 RTX 3060 Ti 上，不用與使用草稿模型](docs/media/rtx3060ti-1.7b-k5.gif)](https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-draft/blob/main/demo-rtx3060ti-k5.mp4)
+
+上面是一場 10 分鐘的四人會議（AliMeeting，訓練完全沒用過這個語料），切成 144 個說話段，照實際時間重播：Qwen3-ASR-1.7B-zh-TW 不用草稿模型 70.3 秒，每輪猜 5 個 35.8 秒。144 段有 137 段輸出完全相同，另外 7 段差幾個字，原因是 bfloat16 的捨入會讓分數幾乎一樣的兩個字互換，後面的字可能跟著不同。顯示卡用電 2.59 和 1.30 瓦時。這裡的時間含編碼器，細節見[影片](https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-draft/blob/main/demo-rtx3060ti-k5.mp4)。
+
+[![Qwen3-ASR-0.6B-zh-TW 在 RTX 3060 Ti 上，不用與使用草稿模型](docs/media/rtx3060ti-0.6b-k5.gif)](https://huggingface.co/Maxkuo/Qwen3-ASR-0.6B-zh-TW-draft/blob/main/demo-rtx3060ti-k5.mp4)
+
+同一場會議換成 Qwen3-ASR-0.6B-zh-TW：不用草稿模型 69.8 秒，每輪猜 5 個 38.5 秒，144 段有 132 段相同（其他各差 1～4 個字），用電 1.58 和 0.96 瓦時（[影片](https://huggingface.co/Maxkuo/Qwen3-ASR-0.6B-zh-TW-draft/blob/main/demo-rtx3060ti-k5.mp4)）。
+
 ## 成績
 
 [Qwen3-ASR-0.6B-zh-TW](https://huggingface.co/Maxkuo/Qwen3-ASR-0.6B-zh-TW) 與 [Qwen3-ASR-1.7B-zh-TW](https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW) 配上公開的草稿模型，在 NVIDIA GeForce RTX 3060 Ti、bfloat16 上一次解一段的解碼時間。四份評測集各取 50 段，都沒拿來訓練；會議依說話段切（中位數約 3.5 秒）。只算解碼、各量一次；音訊編碼器的時間開不開草稿模型都一樣。
