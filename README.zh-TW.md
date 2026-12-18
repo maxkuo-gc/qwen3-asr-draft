@@ -4,32 +4,33 @@
 
 這裡是 [Qwen3-ASR-0.6B](https://huggingface.co/Qwen/Qwen3-ASR-0.6B)、[Qwen3-ASR-1.7B](https://huggingface.co/Qwen/Qwen3-ASR-1.7B)，以及從它們微調出來的模型的完整訓練方法。訓練不需要逐字稿，草稿模型學的是 Qwen3-ASR 自己寫出來的內容。這是 [whisper-draft](https://github.com/maxkuo-gc/whisper-draft) 的 Qwen 版。
 
-[English](README.md) · [訓練說明（英文）](docs/training.md) · 訓練好的模型：TODO（Hugging Face 上草稿模型的連結）
+[English](README.md) · [訓練說明（英文）](docs/training.md) · 訓練好的模型：[0.6B](https://huggingface.co/Maxkuo/Qwen3-ASR-0.6B-zh-TW-draft)、[1.7B](https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-draft)
 
 ## 成績
 
-TODO：量好的數字放這裡，格式照 whisper-draft 的 README：先用一句話寫量了什麼、用什麼硬體，再放表格。
+[Qwen3-ASR-0.6B-zh-TW](https://huggingface.co/Maxkuo/Qwen3-ASR-0.6B-zh-TW) 與 [Qwen3-ASR-1.7B-zh-TW](https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW) 配上公開的草稿模型，在 NVIDIA GeForce RTX 3060 Ti、bfloat16 上一次解一段的解碼時間。四份評測集各取 50 段，都沒拿來訓練；會議依說話段切（中位數約 3.5 秒）。只算解碼、各量一次；音訊編碼器的時間開不開草稿模型都一樣。
 
-TODO（模型）在 TODO（硬體、精度）上的解碼時間，用 `qwen3-asr-draft try` 量，每段錄音 TODO，其中 TODO 沒有拿來訓練，每個數字是 TODO 次以上的中位數。編碼器的時間沒有算進去，有沒有草稿模型都一樣。
+| 評測集（50 段） | 0.6B 不開 | 0.6B 猜 5 個 | 1.7B 不開 | 1.7B 猜 5 個 |
+|---|---|---|---|---|
+| 華語會議，遠場（AliMeeting） | 29.3 秒 | 13.6 秒，**2.15 倍** | 28.9 秒 | 12.2 秒，**2.37 倍** |
+| 華語會議（AISHELL-4 測試集） | 56.1 秒 | 26.5 秒，**2.12 倍** | 59.1 秒 | 22.1 秒，**2.67 倍** |
+| 英文會議（AMI） | 18.7 秒 | 9.8 秒，**1.91 倍** | 17.7 秒 | 8.0 秒，**2.22 倍** |
+| 台灣華語朗讀（Common Voice 19 測試集） | 11.6 秒 | 4.6 秒，**2.52 倍** | 12.3 秒 | 4.4 秒，**2.81 倍** |
 
-| 錄音 | 不用 | 每輪猜 2 個 | 每輪猜 5 個 |
-|---|---|---|---|
-| TODO | TODO 秒 | TODO 秒，TODO 倍 | TODO 秒，TODO 倍 |
+1.7B 猜 7 個時是 2.25～3.28 倍。72～100% 的段落開與不開的 token 完全相同；其他段落在兩個選項幾乎同分的地方差一兩個詞，因為一次讀好幾個 token 時 bfloat16 的捨入不同。全部 913 句 AMI 與 300 句 Common Voice 上，開與不開的錯誤率差在 0.15 個百分點以內，有增有減。
 
-TODO：有多少段的文字和不用草稿模型時完全相同。這不是保證：一次讀好幾個 token 時，浮點數的捨入會有一點不同，分數幾乎一樣的兩個字可能互換。
-
-TODO：[examples/mlx_try.py](examples/mlx_try.py) 在 Apple Silicon 上的數字，以及換成更快的引擎或一次處理很多段時，好處會怎麼變。
+在 Apple M5 上（MLX、Qwen 8-bit、草稿模型 float16，用 [examples/mlx_try.py](examples/mlx_try.py) 的迴圈），猜 3 個最好，兩種大小的解碼都快 1.6～1.9 倍。Mac 上多猜不划算：一次讀 6 個位置比讀 4 個明顯貴。換成每輪固定開銷比較小的引擎（例如 vLLM），或好幾段一起解碼時，好處會比較小。
 
 ## 試用
 
 ```bash
 uv venv && uv pip install --torch-backend=auto "qwen3-asr-draft[vad] @ git+https://github.com/maxkuo-gc/qwen3-asr-draft"
 source .venv/bin/activate
-hf download TODO/draft-model --local-dir qwen-draft
-qwen3-asr-draft try audio.wav --model Qwen/Qwen3-ASR-0.6B --draft qwen-draft
+hf download Maxkuo/Qwen3-ASR-0.6B-zh-TW-draft --local-dir qwen-draft
+qwen3-asr-draft try audio.wav --model Maxkuo/Qwen3-ASR-0.6B-zh-TW --draft qwen-draft
 ```
 
-它會把同一個檔案解碼兩次，一次不用、一次使用草稿模型，再印出時間、每輪前進幾個 token、文字相同的段數和轉錄內容。第一次執行會下載 Qwen3-ASR。需要 Python 3.11 到 3.13，可以讀 WAV、FLAC、OGG、MP3。
+它會把同一個檔案解碼兩次，一次不用、一次使用草稿模型，再印出時間、每輪前進幾個 token、文字相同的段數和轉錄內容。第一次執行會下載 Qwen3-ASR-0.6B-zh-TW；公開的草稿模型只配它訓練時用的那個模型。需要 Python 3.11 到 3.13，可以讀 WAV、FLAC、OGG、MP3。
 
 30 秒以內的檔案當作一段來解碼。比 30 秒長的檔案，用 [Silero VAD](https://github.com/snakers4/silero-vad) 切成一段一段的說話，`vad` 這個選配套件會裝好它。
 
@@ -60,7 +61,7 @@ Qwen3-ASR 每確定一個 token，草稿模型會拿到幾樣東西：Qwen 在�
 
 上面每個選擇都是 `train` 的選項：`--blocks`、`--no-rope`、`--memory aut`（改看聲音編碼器的輸出，不看 Qwen 的隱藏狀態）、`--vocab`。預設值就是我們選定的做法。尺寸都從模型讀出來，所以 0.6B 和 1.7B 都能用。
 
-配 Qwen3-ASR-0.6B 的版本有 TODO 百萬個參數。
+配 Qwen3-ASR-0.6B 的版本有 2,100 萬個參數，1.7B 的有 7,130 萬個。
 
 ## 接到自己的程式
 
@@ -89,4 +90,4 @@ guesses = draft.guess(states, token, 5, seen, words, pos=position)  # 每輪一�
 
 ## 授權
 
-程式碼是 [Apache-2.0](LICENSE)，其中一部分照 Qwen3-ASR 的做法寫，見 [NOTICE](NOTICE)。TODO：公開的草稿模型權重的授權。自己訓練時，請先確認錄音和 Qwen3-ASR 模型的授權。
+程式碼是 [Apache-2.0](LICENSE)，其中一部分照 Qwen3-ASR 的做法寫，見 [NOTICE](NOTICE)。公開的草稿模型權重是 CC BY-SA 4.0，因為一部分訓練錄音是這個授權，詳見模型頁。自己訓練時，請先確認錄音和 Qwen3-ASR 模型的授權。

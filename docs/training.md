@@ -4,26 +4,29 @@
 
 | | Qwen3-ASR-0.6B | Qwen3-ASR-1.7B |
 |---|---|---|
-| Audio | TODO hours, TODO chunks of up to 30 seconds | TODO |
-| `label` | TODO x real time, TODO GB of GPU memory with `--batch 8` | TODO |
-| `features` | TODO chunks per second, TODO GB of disk space | TODO |
-| `train` | TODO steps (10 epochs), TODO hours, TODO GB of GPU memory | TODO |
+| Audio | 122.6 hours, 99,409 chunks of up to 30 seconds | the same |
+| `label` | The released models were labelled with vLLM 0.34.0 in bfloat16: about 18 minutes for 56,731 chunks. This package's `label` uses transformers and was tested on a few clips only. | about 33 minutes with vLLM |
+| `features` | about 19 chunks per second; 25 GB per 56,731 chunks for one copy | about 9.5 chunks per second; 49 GB per 56,731 chunks for one copy |
+| `train` | 37,852 steps (10 epochs), about 82 minutes, about 5 GB of GPU memory | 38,235 steps, about 2.4 hours, 5.4 GB of GPU memory |
 
-All on TODO (hardware). Put `features` on an SSD: every training step reads a few batches of shards.
+All on an NVIDIA GeForce RTX 3060 Ti with 8 GB, under WSL2. Put `features` on an SSD: every training step reads a few batches of shards. With 16 GB of RAM the 1.7B run needs about 7 GB; Qwen itself is loaded once at the start to copy its last layer and takes about 10 GB for a moment.
 
 `label` and `features` skip chunks that are done, so an interrupted run can be started again with the same command. They stop with a message when a folder was made with another model. `train` writes the full state to `latest.pt` every 1,000 steps and after every epoch, and continues from it when you start it again with the same command; it refuses to continue with other settings. `--stop-after N` ends a run after N steps, which is a quick way to try this.
 
-Disk space, as an estimate: one chunk of 30 seconds has about 390 audio positions, so for the 0.6B model (width 1,024) the audio, the hidden states at the audio positions and the states of the answer come to roughly 2.5 MB, and to roughly 5 MB for the 1.7B model (width 2,048). `features` writes them twice, once as one file per chunk in `features/chunks` and once as shards. When `features` is done you can delete `features/chunks`; `train` reads only the shards. TODO: replace the estimate with the measured size.
+Disk space, as an estimate: one chunk of 30 seconds has about 390 audio positions, so for the 0.6B model (width 1,024) the audio, the hidden states at the audio positions and the states of the answer come to roughly 2.5 MB, and to roughly 5 MB for the 1.7B model (width 2,048). `features` writes them twice, once as one file per chunk in `features/chunks` and once as shards. When `features` is done you can delete `features/chunks`; `train` reads only the shards. Measured for 56,731 chunks of 1 to 30 seconds: 25 GB for the 0.6B model and 49 GB for the 1.7B model, per copy.
 
 Check the setup first with a few minutes of audio and `--epochs 2`. Such a short run shows only that everything works: the draft model is of no use yet.
 
 ## How much audio you need
 
-TODO: tokens per round on held-out recordings for runs with different amounts of audio, in the layout of the whisper-draft guide.
+Tokens per round with the 0.6B model, 10 epochs each. The first run used 83 hours of meetings, online video, code-switching, English calls and speeches; the second added 40 hours of Taiwan Mandarin (Common Voice 19 outside its test split, and lectures).
 
-| Audio | Steps | Training time | Corpus 1, 1 / 2 / 5 guesses | Corpus 2, 1 / 2 / 5 guesses |
+| Audio | Steps | Training time | AliMeeting, 1 / 2 / 5 guesses | Common Voice 19 test, 1 / 2 / 5 guesses |
 |---|---|---|---|---|
-| TODO | TODO | TODO | TODO | TODO |
+| 83.0 hours | 23,600 | about 60 min | 1.74 / 2.28 / 3.07 | 1.71 / 2.21 / 2.87 |
+| 122.6 hours | 37,852 | about 82 min | 1.74 / 2.29 / 3.10 | 1.80 / 2.41 / 3.61 |
+
+The added audio helped mostly where it matched: Common Voice 19 test shares the corpus with part of the added audio (other speakers, no shared sentence). The other test sets stayed the same or improved slightly. Gains flatten after about 8 epochs.
 
 ## Your data
 
@@ -56,8 +59,23 @@ The optimizer is AdamW with betas 0.9 and 0.98, weight decay 0.01 and a learning
 
 `evaluate` counts the average number of tokens Qwen3-ASR advances per round; without a draft model this is 1. It leaves out the round that reads the prompt, so it shows a few percent more than `try`.
 
-TODO: the table of designs that were compared (blocks, rope, memory, vocabulary), each with its parameters and tokens per round, and the notes on what helped.
+Designs compared on the 0.6B model, after 3 epochs of a 6-epoch schedule (the first version after its full 10), tokens per round with 5 guesses:
+
+| Design | Parameters | AliMeeting | Common Voice 19 test |
+|---|---|---|---|
+| First version: 2 blocks, all 151,936 tokens, audio encoder output, no rope (10 epochs) | 36.7 M | 2.55 | 2.39 |
+| 2 blocks, 32,768 tokens, audio encoder output | 36.7 M | 2.24 | 2.09 |
+| + rope | 36.7 M | 2.39 | 2.15 |
+| + Qwen's hidden states at the audio positions (`deep`) | 36.7 M | 2.86 | 2.73 |
+| 1 block, the default | 21.0 M | 2.74 | 2.54 |
+
+* **Reading Qwen's hidden states at the audio was the change that mattered.** The blocks start as copies of Qwen's last layers, which read those states and not the encoder output. With the encoder output, the draft model missed 14 to 25% of the Chinese characters Qwen was more than 95% sure of.
+* **Rope helps a little on its own.**
+* **One block is almost as good as two, and on a Mac it is faster**, because every guess reads the block's weights.
+* **The 32,768-token vocabulary covers 99.94% of the transcripts** and makes a guess several times cheaper on a Mac, where scoring 151,936 tokens took most of the time of a guess.
+* An 8-bit draft model and stopping when the draft model is unsure did not make the Mac faster.
+* Terms in the system prompt (1–3 that occur and 2–6 that do not) changed tokens per round by less than 0.1.
 
 ## How close is this to the released models?
 
-This package is a cleaned-up version of the scripts that trained the released models, with the same design, loss, schedule and defaults. The file format is the same. TODO: say whether a rerun with this package was compared with the released model, and what differs (label uses transformers instead of vLLM, so the transcripts can differ in rare near-ties).
+This package is a cleaned-up version of the scripts that trained the released models, with the same design, loss, schedule and defaults, and the same file format: the released weights load and give the same guesses. The released models were trained with the research scripts, and no full rerun with this package was compared. The main difference is that `label` uses transformers instead of vLLM, so a transcript can differ in a rare near-tie.

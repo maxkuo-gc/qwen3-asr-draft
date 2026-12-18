@@ -4,32 +4,33 @@ Make a Qwen3-ASR model write faster by training a small helper for it. The helpe
 
 This repository contains the complete training recipe for draft models of [Qwen3-ASR-0.6B](https://huggingface.co/Qwen/Qwen3-ASR-0.6B) and [Qwen3-ASR-1.7B](https://huggingface.co/Qwen/Qwen3-ASR-1.7B), and of models fine-tuned from them. You need no transcripts: the draft model learns from what Qwen3-ASR itself writes. It is the Qwen counterpart of [whisper-draft](https://github.com/maxkuo-gc/whisper-draft).
 
-[繁體中文](README.zh-TW.md) · [Training guide](docs/training.md) · Released models: TODO (links to the draft models on the Hugging Face Hub)
+[繁體中文](README.zh-TW.md) · [Training guide](docs/training.md) · Released models: [0.6B](https://huggingface.co/Maxkuo/Qwen3-ASR-0.6B-zh-TW-draft), [1.7B](https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-draft)
 
 ## Results
 
-TODO: the measured numbers go here. Keep the layout of the whisper-draft README: one sentence on what was measured and on which hardware, then a table.
+Decoding time of [Qwen3-ASR-0.6B-zh-TW](https://huggingface.co/Maxkuo/Qwen3-ASR-0.6B-zh-TW) and [Qwen3-ASR-1.7B-zh-TW](https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW) with their released draft models on an NVIDIA GeForce RTX 3060 Ti in bfloat16, one segment at a time, 50 segments from each of four test sets that were not used for training. Meeting segments are cut at speech boundaries (median about 3.5 s). Decoding time only, one run each; the audio encoder takes the same time with and without a draft model.
 
-Decoding time of TODO (model) on TODO (hardware, dtype), measured with `qwen3-asr-draft try` on TODO (clips, length, how many were not used for training). Each number is the median of TODO runs. The audio encoder takes the same time with and without a draft model.
+| Test set, 50 segments | 0.6B without draft | 0.6B, 5 guesses | 1.7B without draft | 1.7B, 5 guesses |
+|---|---|---|---|---|
+| Mandarin meetings, far-field (AliMeeting) | 29.3 s | 13.6 s, **2.15x** | 28.9 s | 12.2 s, **2.37x** |
+| Mandarin meeting (AISHELL-4 test) | 56.1 s | 26.5 s, **2.12x** | 59.1 s | 22.1 s, **2.67x** |
+| English meetings (AMI) | 18.7 s | 9.8 s, **1.91x** | 17.7 s | 8.0 s, **2.22x** |
+| Taiwan Mandarin, read (Common Voice 19 test) | 11.6 s | 4.6 s, **2.52x** | 12.3 s | 4.4 s, **2.81x** |
 
-| Clip | Without draft | 2 guesses | 5 guesses |
-|---|---|---|---|
-| TODO | TODO s | TODO s, TODO x | TODO s, TODO x |
+With 7 guesses the 1.7B model gets 2.25–3.28x. 72 to 100% of the segments gave identical tokens; the others differ by a word or two where two choices are almost tied, because reading several tokens at once rounds bfloat16 numbers differently. Over all 913 AMI and 300 Common Voice sentences, the error rate with the draft model was within 0.15 points of the error rate without it, in both directions.
 
-TODO: how many chunks gave the same tokens with and without the draft model. That is not guaranteed: reading several tokens at once rounds float numbers differently, so two choices that are almost tied can swap.
-
-TODO: the Apple Silicon numbers from [examples/mlx_try.py](examples/mlx_try.py), and one sentence on how the gain changes in a faster engine or with larger batches.
+On an Apple M5 (MLX, 8-bit Qwen, float16 draft model, the loop of [examples/mlx_try.py](examples/mlx_try.py)), 3 guesses were best and decoding got 1.6 to 1.9 times as fast for both sizes. More guesses do not pay there: reading 6 positions at once costs noticeably more than reading 4. In an engine with less overhead per round, such as vLLM, or with several segments decoded together, the gain is smaller.
 
 ## Try it
 
 ```bash
 uv venv && uv pip install --torch-backend=auto "qwen3-asr-draft[vad] @ git+https://github.com/maxkuo-gc/qwen3-asr-draft"
 source .venv/bin/activate
-hf download TODO/draft-model --local-dir qwen-draft
-qwen3-asr-draft try audio.wav --model Qwen/Qwen3-ASR-0.6B --draft qwen-draft
+hf download Maxkuo/Qwen3-ASR-0.6B-zh-TW-draft --local-dir qwen-draft
+qwen3-asr-draft try audio.wav --model Maxkuo/Qwen3-ASR-0.6B-zh-TW --draft qwen-draft
 ```
 
-This decodes the file twice, without and with the draft model, and prints the time, the tokens per round, the number of chunks with identical tokens and the text. The first run downloads Qwen3-ASR. Python 3.11 to 3.13. WAV, FLAC, OGG and MP3 files work.
+This decodes the file twice, without and with the draft model, and prints the time, the tokens per round, the number of chunks with identical tokens and the text. The first run downloads Qwen3-ASR-0.6B-zh-TW. The released draft models work only with the checkpoint they were trained for. Python 3.11 to 3.13. WAV, FLAC, OGG and MP3 files work.
 
 A file of up to 30 seconds is decoded as one chunk. A longer file is cut into pieces of speech with [Silero VAD](https://github.com/snakers4/silero-vad), which the `vad` extra installs.
 
@@ -60,7 +61,7 @@ After Qwen3-ASR accepts a token, the draft model gets Qwen's final decoder state
 
 Every choice above is an option of `train`: `--blocks`, `--no-rope`, `--memory aut` for the output of the audio encoder instead of Qwen's hidden states, `--vocab`. The defaults are the recipe we chose. The sizes are read from the model, so the 0.6B and the 1.7B model both work.
 
-For Qwen3-ASR-0.6B the draft model has TODO million parameters.
+For Qwen3-ASR-0.6B the draft model has 21.0 million parameters, for 1.7B 71.3 million.
 
 ## Use it in your own code
 
@@ -89,4 +90,4 @@ guesses = draft.guess(states, token, 5, seen, words, pos=position)  # once per r
 
 ## License
 
-The code is [Apache-2.0](LICENSE); parts of it follow Qwen3-ASR, see [NOTICE](NOTICE). TODO: the license of the released draft weights. If you train your own, check the licenses of your audio and of your Qwen3-ASR checkpoint.
+The code is [Apache-2.0](LICENSE); parts of it follow Qwen3-ASR, see [NOTICE](NOTICE). The released draft weights are CC BY-SA 4.0, because some of their training audio is; see their model cards. If you train your own, check the licenses of your audio and of your Qwen3-ASR checkpoint.
