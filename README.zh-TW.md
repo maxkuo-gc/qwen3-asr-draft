@@ -16,7 +16,7 @@
 
 ## 成績
 
-[Qwen3-ASR-0.6B-zh-TW](https://huggingface.co/Maxkuo/Qwen3-ASR-0.6B-zh-TW) 與 [Qwen3-ASR-1.7B-zh-TW](https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW) 配上公開的草稿模型，在 NVIDIA GeForce RTX 3060 Ti、bfloat16 上一次解一段的解碼時間。四份評測集各取 50 段，都沒拿來訓練；會議依說話段切（中位數約 3.5 秒）。只算解碼、各量一次；音訊編碼器的時間開不開草稿模型都一樣。
+[Qwen3-ASR-0.6B-zh-TW](https://huggingface.co/Maxkuo/Qwen3-ASR-0.6B-zh-TW) 與 [Qwen3-ASR-1.7B-zh-TW](https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW) 配上公開的草稿模型，在 NVIDIA GeForce RTX 3060 Ti、bfloat16 上一次解一段的解碼時間。四份評測集各取 50 段，都沒拿來訓練；會議依說話段切（這幾段的中位數 AliMeeting 3.6 秒、AISHELL-4 17 秒）。只算解碼、各量一次；音訊編碼器的時間開不開草稿模型都一樣。
 
 | 評測集（50 段） | 0.6B 不開 | 0.6B 猜 5 個 | 1.7B 不開 | 1.7B 猜 5 個 |
 |---|---|---|---|---|
@@ -27,7 +27,7 @@
 
 1.7B 猜 7 個時是 2.25～3.28 倍。72～100% 的段落開與不開的 token 完全相同；其他段落在兩個選項幾乎同分的地方差一兩個詞，因為一次讀好幾個 token 時 bfloat16 的捨入不同。全部 913 句 AMI 與 300 句 Common Voice 上，開與不開的錯誤率差在 0.15 個百分點以內，有增有減。
 
-在 Apple M5 上（MLX、Qwen 8-bit、草稿模型 float16，用 [examples/mlx_try.py](examples/mlx_try.py) 的迴圈），猜 3 個最好，兩種大小的解碼都快 1.6～1.9 倍。Mac 上多猜不划算：一次讀 6 個位置比讀 4 個明顯貴。換成每輪固定開銷比較小的引擎（例如 vLLM），或好幾段一起解碼時，好處會比較小。
+在 Apple M5 上（MLX、Qwen 8-bit、草稿模型 float16，用 [examples/mlx_try.py](examples/mlx_try.py) 的迴圈），猜 2～3 個最好，兩種大小的解碼都快 1.6～1.9 倍。Mac 上多猜不划算：一次讀 6 個位置比讀 4 個明顯貴。換成每輪固定開銷比較小的引擎（例如 vLLM），或好幾段一起解碼時，好處會比較小。
 
 ## 試用
 

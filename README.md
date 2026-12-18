@@ -16,7 +16,7 @@ The same meeting with Qwen3-ASR-0.6B-zh-TW: 69.8 s without the draft model and 3
 
 ## Results
 
-Decoding time of [Qwen3-ASR-0.6B-zh-TW](https://huggingface.co/Maxkuo/Qwen3-ASR-0.6B-zh-TW) and [Qwen3-ASR-1.7B-zh-TW](https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW) with their released draft models on an NVIDIA GeForce RTX 3060 Ti in bfloat16, one segment at a time, 50 segments from each of four test sets that were not used for training. Meeting segments are cut at speech boundaries (median about 3.5 s). Decoding time only, one run each; the audio encoder takes the same time with and without a draft model.
+Decoding time of [Qwen3-ASR-0.6B-zh-TW](https://huggingface.co/Maxkuo/Qwen3-ASR-0.6B-zh-TW) and [Qwen3-ASR-1.7B-zh-TW](https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW) with their released draft models on an NVIDIA GeForce RTX 3060 Ti in bfloat16, one segment at a time, 50 segments from each of four test sets that were not used for training. Meeting segments are cut at speech boundaries (median 3.6 s for these AliMeeting segments, 17 s for AISHELL-4). Decoding time only, one run each; the audio encoder takes the same time with and without a draft model.
 
 | Test set, 50 segments | 0.6B without draft | 0.6B, 5 guesses | 1.7B without draft | 1.7B, 5 guesses |
 |---|---|---|---|---|
@@ -27,7 +27,7 @@ Decoding time of [Qwen3-ASR-0.6B-zh-TW](https://huggingface.co/Maxkuo/Qwen3-ASR-
 
 With 7 guesses the 1.7B model gets 2.25–3.28x. 72 to 100% of the segments gave identical tokens; the others differ by a word or two where two choices are almost tied, because reading several tokens at once rounds bfloat16 numbers differently. Over all 913 AMI and 300 Common Voice sentences, the error rate with the draft model was within 0.15 points of the error rate without it, in both directions.
 
-On an Apple M5 (MLX, 8-bit Qwen, float16 draft model, the loop of [examples/mlx_try.py](examples/mlx_try.py)), 3 guesses were best and decoding got 1.6 to 1.9 times as fast for both sizes. More guesses do not pay there: reading 6 positions at once costs noticeably more than reading 4. In an engine with less overhead per round, such as vLLM, or with several segments decoded together, the gain is smaller.
+On an Apple M5 (MLX, 8-bit Qwen, float16 draft model, the loop of [examples/mlx_try.py](examples/mlx_try.py)), 2 or 3 guesses were best and decoding got 1.6 to 1.9 times as fast for both sizes. More guesses do not pay there: reading 6 positions at once costs noticeably more than reading 4. In an engine with less overhead per round, such as vLLM, or with several segments decoded together, the gain is smaller.
 
 ## Try it
 

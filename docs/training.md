@@ -72,10 +72,10 @@ Designs compared on the 0.6B model, after 3 epochs of a 6-epoch schedule (the fi
 * **Reading Qwen's hidden states at the audio was the change that mattered.** The blocks start as copies of Qwen's last layers, which read those states and not the encoder output. With the encoder output, the draft model missed 14 to 25% of the Chinese characters Qwen was more than 95% sure of.
 * **Rope helps a little on its own.**
 * **One block is almost as good as two, and on a Mac it is faster**, because every guess reads the block's weights.
-* **The 32,768-token vocabulary covers 99.94% of the transcripts** and makes a guess several times cheaper on a Mac, where scoring 151,936 tokens took most of the time of a guess.
+* **The 32,768-token vocabulary covers 99.9% of the transcripts it is built from** (99.94% for the 0.6B data above, 99.92% for the 1.7B model's full data) and makes a guess several times cheaper on a Mac, where scoring 151,936 tokens took most of the time of a guess.
 * An 8-bit draft model and stopping when the draft model is unsure did not make the Mac faster.
 * Terms in the system prompt (1–3 that occur and 2–6 that do not) changed tokens per round by less than 0.1.
 
 ## How close is this to the released models?
 
-This package is a cleaned-up version of the scripts that trained the released models, with the same design, loss, schedule and defaults, and the same file format: the released weights load and give the same guesses. The released models were trained with the research scripts, and no full rerun with this package was compared. The main difference is that `label` uses transformers instead of vLLM, so a transcript can differ in a rare near-tie.
+This package is a cleaned-up version of the scripts that trained the released models, with the same design, loss, schedule and defaults, and the same file format: the released weights load and give the same guesses. The released models were trained with the research scripts, and no full rerun with this package was compared. The main difference is that `label` uses transformers instead of vLLM, so a transcript can differ in a rare near-tie. The released 0.6B model also kept the vocabulary picked before its Taiwan Mandarin data was added, which covers 99.44% of its final training tokens; this package picks the vocabulary from all the transcripts it trains on, as was done for the 1.7B model.
