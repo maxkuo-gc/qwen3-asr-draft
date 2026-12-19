@@ -54,7 +54,13 @@ def decode_chunk(
     cache = decoder.new_cache(x.shape[1] + MAX_NEW_TOKENS + guesses + 2)
     at_audio = (ids == AUDIO).nonzero()[:, 0]
     deep = draft is not None and draft.config.memory == "deep"
-    keep = (*draft.config.middle, *((draft.config.memory_layer,) if deep else ())) if draft else ()
+    # The decoder returns the kept layers in the order of the layers, and a layer once: the memory layer may
+    # be one of the middle ones, or come before some of them.
+    keep = (
+        tuple(sorted({*draft.config.middle, *((draft.config.memory_layer,) if deep else ())}))
+        if draft
+        else ()
+    )
     # The draft model runs in Qwen's dtype and picks tokens with Qwen's own embedding, never a converted copy:
     # converting the 151,936 x 1,024 matrix every round made decoding several times slower.
     # Its memory: the audio encoder's output, or (deep) Qwen's hidden states at the audio positions.
@@ -65,11 +71,12 @@ def decode_chunk(
     at = rounds = 0
     started: float | None = None
     while len(written) < MAX_NEW_TOKENS:
-        last, middle = decoder.forward(x, at, cache, keep)
+        last, kept = decoder.forward(x, at, cache, keep)
         if draft and deep and seen is None:
-            seen = draft.encode_audio(middle[-1][:, at_audio], at_audio[None])
-        if draft and deep:
-            middle = middle[: len(draft.config.middle)]
+            seen = draft.encode_audio(
+                kept[keep.index(draft.config.memory_layer)][:, at_audio], at_audio[None]
+            )
+        middle = [kept[keep.index(layer)] for layer in draft.config.middle] if draft else []
         rounds += 1
         base = x.shape[1] - 1 - len(guessed)
         choices = decoder.logits(last[0, base:]).argmax(-1).tolist()  # after the token, after guess 1, ...

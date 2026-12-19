@@ -25,6 +25,7 @@ EOS = 151_645  # <|im_end|>
 ENDS = frozenset({PAD, EOS})
 MAX_NEW_TOKENS = 256
 MIDDLE_COUNT = 3  # layers the draft model reads besides the last one
+MEMORY_LAYER = 21  # the layer whose output at the audio positions is the draft model's "deep" memory
 
 
 def middle_layers(num_layers: int, count: int = MIDDLE_COUNT) -> tuple[int, ...]:

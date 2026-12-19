@@ -26,7 +26,10 @@ def test_all_steps(tiny, write_wav, tmp_path, capsys):
     folders = {name: str(tmp_path / name) for name in ("audio", "labels", "features", "draft")}
     common = ["--model", "tiny", "--device", "cpu"]
     main(["label", *common, "--audio", folders["audio"], "--out", folders["labels"], "--batch", "3"])
-    main(["features", *common, "--labels", folders["labels"], "--out", folders["features"], "--shards", "2"])
+    layer = ["--memory-layer", "7"]  # the tiny model has 8 layers, the default 21 does not fit
+    features = ["features", *common, "--labels", folders["labels"], "--out", folders["features"]]
+    main([*features, "--shards", "2", *layer])
+    assert (tmp_path / "features" / "memory-layer.txt").read_text() == "7\n"
     assert (tmp_path / "features" / "held.index.json").exists()
     assert (tmp_path / "features" / "chunks").is_dir()
     train = ["--features", folders["features"], "--out", folders["draft"], "--epochs", "2", "--vocab", "50"]
@@ -69,6 +72,23 @@ def test_the_defaults_are_the_chosen_recipe():
         0,
     )
     assert (args.budget, args.max_chunks) == (640, 32)
+
+
+def test_the_memory_layer_is_chosen_with_the_features():
+    parser = _parser()
+    args = parser.parse_args(["features", "--model", "m", "--labels", "l", "--out", "o"])
+    assert args.memory_layer == 21
+    args = parser.parse_args(
+        ["features", "--model", "m", "--labels", "l", "--out", "o", "--memory-layer", "14"]
+    )
+    assert args.memory_layer == 14
+    with pytest.raises(SystemExit):  # training reads the layer from the features
+        parser.parse_args(["train", "--model", "m", "--features", "f", "--out", "o", "--memory-layer", "14"])
+
+
+def test_a_memory_layer_the_model_does_not_have_is_an_error(tiny, tmp_path):
+    with pytest.raises(SystemExit, match=r"error: the memory layer is 21, but .* between 1 and 7"):
+        main(["features", "--model", "tiny", "--labels", "l", "--out", str(tmp_path / "f")])
 
 
 def test_the_options_of_the_other_recipes():

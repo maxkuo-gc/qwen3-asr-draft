@@ -24,6 +24,7 @@ from qwen3_asr_draft.qwen import (
     ENDS,
     EOS,
     MAX_NEW_TOKENS,
+    MEMORY_LAYER,
     PAD,
     PROMPT,
     Decoder,
@@ -34,6 +35,7 @@ from qwen3_asr_draft.qwen import (
 
 Log = Callable[[str], None]
 LABELS = "labels.jsonl"
+LAYER_NOTE = "memory-layer.txt"
 
 
 class Teacher:
@@ -124,7 +126,9 @@ class Teacher:
                 log(f"{first + len(part)} of {len(waiting)} chunks, {speed:.1f}x real time so far")
 
     @torch.inference_mode()
-    def features(self, labels: Path, out: Path, rows: int = 8, log: Log = print) -> None:
+    def features(
+        self, labels: Path, out: Path, rows: int = 8, log: Log = print, memory_layer: int = MEMORY_LAYER
+    ) -> None:
         """Store, for each chunk, what the draft model sees. One file per chunk in `out`.
 
         Qwen reads its own answer after the prompt in one step. The file holds
@@ -132,10 +136,13 @@ class Teacher:
         states: (tokens + 1, 1 + middle layers, width), the last layer after the final norm first, then three
             layers in the middle. The i-th is the state that chose tokens[i];
         tokens: the answer and the end token;
-        deep: Qwen's hidden states at the audio positions on their way into the last layer.
+        deep: Qwen's hidden states at the audio positions, the output of layer `memory_layer`. That layer
+            is written to `memory-layer.txt` in `out`, and a folder keeps one layer only.
         """
+        check_memory_layer(memory_layer, self.num_layers)
         claim(labels, self.name)
         claim(out, self.name)
+        claim_layer(out, memory_layer, self.num_layers)
         out.mkdir(parents=True, exist_ok=True)
         chunks = read_labels(labels / LABELS)
         todo = sorted(
@@ -147,14 +154,14 @@ class Teacher:
         begin = time.monotonic()
         for first in range(0, len(todo), rows):
             part = todo[first : first + rows]
-            right, count = self._store(part, out)
+            right, count = self._store(part, out, memory_layer)
             agree, total = agree + right, total + count
             log(
                 f"{first + len(part)} of {len(todo)} chunks, {time.monotonic() - begin:.0f} s, "
                 f"the same token as in the label: {agree / max(1, total):.4f}"
             )
 
-    def _store(self, part: Sequence[dict[str, Any]], out: Path) -> tuple[int, int]:
+    def _store(self, part: Sequence[dict[str, Any]], out: Path, memory_layer: int) -> tuple[int, int]:
         wavs = [Chunk(**{k: item[k] for k in Chunk.__dataclass_fields__}).read() for item in part]
         batch = self.inputs(wavs)
         prompts = [
@@ -177,9 +184,10 @@ class Teacher:
         hidden = self.thinker(
             inputs_embeds=embedded, attention_mask=mask, output_hidden_states=True, use_cache=False
         ).hidden_states
-        # hidden[i] is the input of layer i, hidden[-1] has been through the final norm.
+        # hidden[i] is the output of the i-th layer (hidden[0] the embedding), hidden[-1] has been through
+        # the final norm. The middle layers and the memory layer are counted the same way.
         states = torch.stack([hidden[-1], *(hidden[i] for i in self.middle)], dim=2)
-        deep = hidden[self.num_layers - 1]
+        deep = hidden[memory_layer]
         counts = [p.count(AUDIO) for p in prompts]
         audio_rows = torch.split(audio, counts)
         words = self.decoder.embedding.float()
@@ -232,3 +240,43 @@ def claim(folder: Path, model: str) -> None:
             f"{folder} was made with {known} and not with {name}; use another folder, "
             f"or delete {note} if the two are the same model"
         )
+
+
+def check_memory_layer(layer: int, num_layers: int) -> None:
+    """The memory layer is the output of a layer, counted as the layers before it. The last one is left out:
+    its output is what the draft model reads already, after the final norm."""
+    if not 1 <= layer <= num_layers - 1:
+        raise InputError(
+            f"the memory layer is {layer}, but it has to be between 1 and {num_layers - 1} "
+            f"for a model with {num_layers} decoder layers"
+        )
+
+
+def read_layer(folder: Path, num_layers: int) -> int | None:
+    """The memory layer a features folder was made with. Folders from before the layer was an option have
+    no note and hold the input of the last layer, `num_layers - 1`. None for a folder with nothing in it."""
+    note = folder / LAYER_NOTE
+    if note.exists():
+        return int(note.read_text().strip())
+    if any(folder.glob("*.safetensors")) or any(folder.glob("shard*.index.json")):
+        return num_layers - 1
+    return None
+
+
+def claim_layer(folder: Path, layer: int, num_layers: int) -> None:
+    """Note which memory layer the files of a folder were made with, and refuse to mix two."""
+    if (known := read_layer(folder, num_layers)) is not None and known != layer:
+        raise InputError(
+            f"{folder} was made with memory layer {known} and not with {layer}; use another folder, "
+            f"or delete the chunks in it"
+        )
+    (folder / LAYER_NOTE).write_text(f"{layer}\n")
+
+
+def common_layer(folders: Sequence[Path], num_layers: int) -> int:
+    """The memory layer of the features folders, which has to be the same in all of them."""
+    layers = {folder: read_layer(folder, num_layers) or num_layers - 1 for folder in folders}
+    if len(set(layers.values())) > 1:
+        listed = ", ".join(f"{folder}: {layer}" for folder, layer in layers.items())
+        raise InputError(f"the features folders were made with different memory layers ({listed})")
+    return next(iter(layers.values()), num_layers - 1)

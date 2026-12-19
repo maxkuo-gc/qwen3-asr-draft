@@ -33,9 +33,11 @@ class DraftConfig:
     rope_theta: Above 0, queries and audio keys are rotated by their positions in Qwen's sequence, with this
         theta (Qwen's own). 0 means no positions at all.
     memory: What the blocks attend to. "aut" is the output of the audio encoder, which Qwen reads as the
-        input of its first layer. "deep" is Qwen's hidden state at the audio positions on its way into layer
-        `memory_layer` + 1, which has already been mixed with the text.
-    memory_layer: The layer after which the "deep" memory is taken, the last but one.
+        input of its first layer. "deep" is Qwen's hidden state at the audio positions after layer
+        `memory_layer`, which has already been mixed with the text.
+    memory_layer: The layer whose output the "deep" memory is, counted like `middle`. New models take 21 (the
+        `features` option), the first ones 27 of 28, the input of the last layer. Every config.json says
+        which, so this default only serves configs from before the field existed.
     base_model: The Qwen3-ASR checkpoint it belongs to. It is useless with any other.
     """
 

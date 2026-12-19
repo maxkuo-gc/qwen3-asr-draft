@@ -12,6 +12,7 @@ import torch
 
 from qwen3_asr_draft import __version__
 from qwen3_asr_draft.errors import InputError
+from qwen3_asr_draft.qwen import MEMORY_LAYER
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -36,11 +37,14 @@ def _label(args: argparse.Namespace) -> None:
 
 def _features(args: argparse.Namespace) -> None:
     from qwen3_asr_draft.data import pack
-    from qwen3_asr_draft.teacher import Teacher, claim
+    from qwen3_asr_draft.teacher import Teacher, check_memory_layer, claim, claim_layer
 
     chunks = args.out / "chunks"
     claim(args.out, args.model)
-    Teacher.load(args.model, args.device).features(args.labels, chunks, args.rows)
+    teacher = Teacher.load(args.model, args.device)
+    check_memory_layer(args.memory_layer, teacher.num_layers)
+    claim_layer(args.out, args.memory_layer, teacher.num_layers)  # `train` reads the layer from here
+    teacher.features(args.labels, chunks, args.rows, memory_layer=args.memory_layer)
     pack(chunks, args.out, args.shards)
 
 
@@ -130,6 +134,13 @@ def _parser() -> argparse.ArgumentParser:
         "--out", type=Path, required=True, help="needs about 2 MB per chunk of 30 seconds, twice"
     )
     features.add_argument("--rows", type=_positive, default=8, help="chunks to read in one step")
+    features.add_argument(
+        "--memory-layer",
+        type=int,
+        default=MEMORY_LAYER,
+        help="the decoder layer whose output at the audio positions the draft model reads "
+        "(21 was best among 7-28 on held-out data); `train` takes it from the features",
+    )
     features.add_argument("--shards", type=_positive, default=64, help="files to pack the chunks into")
 
     train = add("train", _train, "3. Train the draft model. Run it again to continue an interrupted run.")

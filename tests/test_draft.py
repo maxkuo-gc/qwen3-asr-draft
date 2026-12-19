@@ -2,7 +2,7 @@ import copy
 
 import pytest
 import torch
-from conftest import CONFIG, WIDTH
+from conftest import CONFIG, LAYERS, WIDTH
 from safetensors.torch import load_file
 
 from qwen3_asr_draft import train as train_module
@@ -229,6 +229,76 @@ def test_training_continues_where_it_stopped(chunk_files, tmp_path, model, monke
         train([folder], out, "tiny", TrainConfig(**{**common, "guesses": 3}), "cpu", lambda line: None)
 
 
+def _packed(chunk_files, tmp_path, name, layer=None):
+    folder = tmp_path / name
+    pack(chunk_files, folder, shards=2, log=lambda line: None)
+    if layer is not None:
+        (folder / "memory-layer.txt").write_text(f"{layer}\n")
+    return folder
+
+
+QUICK = TrainConfig(epochs=1, guesses=2, vocab=64, budget=130, log_every=1000)
+
+
+def test_the_draft_model_takes_the_memory_layer_from_the_features(chunk_files, tmp_path, model, monkeypatch):
+    monkeypatch.setattr(train_module, "load_model", lambda name, dtype: model)
+    folder = _packed(chunk_files, tmp_path, "features", layer=5)
+    trained = train([folder], tmp_path / "out", "tiny", QUICK, "cpu", lambda line: None)
+    assert trained.config.memory_layer == 5
+    assert Draft.load(tmp_path / "out").config.memory_layer == 5
+
+
+def test_features_from_before_the_layer_was_an_option_use_the_input_of_the_last_layer(
+    chunk_files, tmp_path, model, monkeypatch
+):
+    monkeypatch.setattr(train_module, "load_model", lambda name, dtype: model)
+    folder = _packed(chunk_files, tmp_path, "features")  # no memory-layer.txt, as the old code wrote it
+    assert not (folder / "memory-layer.txt").exists()
+    trained = train([folder], tmp_path / "out", "tiny", QUICK, "cpu", lambda line: None)
+    assert trained.config.memory_layer == LAYERS - 1
+
+
+def test_several_features_folders_have_to_agree_on_the_memory_layer(
+    chunk_files, tmp_path, model, monkeypatch
+):
+    monkeypatch.setattr(train_module, "load_model", lambda name, dtype: model)
+    first = _packed(chunk_files, tmp_path, "first", layer=5)
+    same = _packed(chunk_files, tmp_path, "same", layer=5)
+    other = _packed(chunk_files, tmp_path, "other", layer=3)
+    old = _packed(chunk_files, tmp_path, "old")
+    ok = train([first, same], tmp_path / "ok", "tiny", QUICK, "cpu", lambda line: None)
+    assert ok.config.memory_layer == 5
+    for second in (other, old):
+        with pytest.raises(InputError, match="different memory layers"):
+            train([first, second], tmp_path / "bad", "tiny", QUICK, "cpu", lambda line: None)
+    assert not (tmp_path / "bad").exists(), "nothing is trained on mixed layers"
+
+
+@pytest.mark.parametrize("layer", [7, 4, 3, 1])  # the last but one, a middle layer (2, 4, 6), others
+def test_the_draft_model_reads_the_memory_layer_also_when_it_is_a_middle_layer(teacher, model, layer):
+    """The kept layers come back once each and in the order of the layers, whatever `memory_layer` is."""
+    import numpy as np
+
+    from qwen3_asr_draft.qwen import AUDIO
+
+    thinker = model.thinker.model
+    draft = Draft(_with(memory_layer=layer))
+    draft.start_from(thinker.layers, thinker.norm)
+    draft.eval()
+    seen: list[torch.Tensor] = []
+    encode = draft.encode_audio
+    draft.encode_audio = lambda states, pos: (seen.append(states), encode(states, pos))[1]  # type: ignore[method-assign]
+    wav = np.random.default_rng(0).normal(0, 0.1, 16_000 * 3).astype(np.float32)
+    plain, _, _, _ = decode_chunk(teacher, wav)
+    fast, _, _, _ = decode_chunk(teacher, wav, draft, 2)
+    assert fast == plain
+    batch = teacher.inputs([wav])
+    hidden = teacher.thinker(**batch, output_hidden_states=True, use_cache=False).hidden_states
+    at_audio = (batch["input_ids"][0] == AUDIO).nonzero()[:, 0]
+    assert len(seen) == 1
+    torch.testing.assert_close(seen[0][0], hidden[layer][0, at_audio], atol=1e-4, rtol=1e-4)
+
+
 @pytest.mark.parametrize("memory", ["deep", "aut"])
 @pytest.mark.parametrize("guesses", [1, 2, 4])
 def test_the_text_does_not_change(teacher, model, memory, guesses):
@@ -253,7 +323,7 @@ def test_stored_features_and_the_decoding_loop_agree_on_positions(teacher, write
 
     write_wav("a/1.wav", 4)
     teacher.label(find_chunks(tmp_path / "audio"), tmp_path / "labels", log=lambda line: None)
-    teacher.features(tmp_path / "labels", tmp_path / "chunks", log=lambda line: None)
+    teacher.features(tmp_path / "labels", tmp_path / "chunks", log=lambda line: None, memory_layer=LAYERS - 1)
     item = load_file(tmp_path / "chunks" / "a__1.wav.safetensors")
     item = {key: value.float() if value.is_floating_point() else value for key, value in item.items()}
     _, _, ids = teacher.prompt(read_audio(tmp_path / "audio" / "a" / "1.wav"))

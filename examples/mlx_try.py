@@ -210,17 +210,18 @@ class Qwen:
         n_audio = int(feats.shape[1])
         cache = KVCache(len(self.lm.layers), max_seq_len=x.shape[1] + MAX_NEW + k + 2)
         deep = draft is not None and draft.c.memory == "deep"
-        keep = (*draft.c.middle, *((draft.c.memory_layer,) if deep else ())) if draft else ()
+        # The layers come back in the order of the layers, once each: the memory layer may be a middle one.
+        keep = tuple(sorted({*draft.c.middle, *((draft.c.memory_layer,) if deep else ())})) if draft else ()
         seen = draft.encode_audio(feats, first_audio) if draft and not deep else None
         written: list[int] = []
         guessed: list[int] = []
         rounds, started = 0, None
         while len(written) < MAX_NEW:
-            last, middle = self.forward(x, cache, keep)
-            if draft and deep:
-                if seen is None:
-                    seen = draft.encode_audio(middle[-1][:, first_audio : first_audio + n_audio], first_audio)
-                middle = middle[: len(draft.c.middle)]
+            last, kept = self.forward(x, cache, keep)
+            if draft and deep and seen is None:
+                deeper = kept[keep.index(draft.c.memory_layer)]
+                seen = draft.encode_audio(deeper[:, first_audio : first_audio + n_audio], first_audio)
+            middle = [kept[keep.index(layer)] for layer in draft.c.middle] if draft else []
             rounds += 1
             base = x.shape[1] - 1 - len(guessed)
             choices = mx.argmax(self.model.lm_head(last[0, base:]), axis=-1).tolist()

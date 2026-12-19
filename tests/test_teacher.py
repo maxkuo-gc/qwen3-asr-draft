@@ -11,7 +11,15 @@ from qwen3_asr_draft.audio import find_chunks
 from qwen3_asr_draft.errors import InputError
 from qwen3_asr_draft.qwen import AUDIO, ENDS, EOS, middle_layers
 from qwen3_asr_draft.speculate import check
-from qwen3_asr_draft.teacher import LABELS, _until_end, read_labels
+from qwen3_asr_draft.teacher import (
+    LABELS,
+    _until_end,
+    check_memory_layer,
+    claim_layer,
+    common_layer,
+    read_labels,
+    read_layer,
+)
 
 
 def _wav(seed: int, seconds: float):
@@ -117,7 +125,9 @@ def test_features_hold_what_the_draft_model_needs(teacher, write_wav, tmp_path):
     chunks = find_chunks(tmp_path / "audio")
     teacher.label(chunks, tmp_path / "labels", log=lambda line: None)
     lines: list[str] = []
-    teacher.features(tmp_path / "labels", tmp_path / "chunks", rows=2, log=lines.append)
+    teacher.features(
+        tmp_path / "labels", tmp_path / "chunks", rows=2, log=lines.append, memory_layer=LAYERS - 1
+    )
     labels = {item["id"]: item for item in read_labels(tmp_path / "labels" / LABELS)}
     assert sorted(p.stem for p in (tmp_path / "chunks").glob("*.safetensors")) == sorted(labels)
     assert lines[-1].startswith("3 of 3 chunks")
@@ -164,11 +174,11 @@ def test_features_skip_finished_chunks_and_replace_nothing(teacher, write_wav, t
     write_wav("a/1.wav", 3)
     chunks = find_chunks(tmp_path / "audio")
     teacher.label(chunks, tmp_path / "labels", log=lambda line: None)
-    teacher.features(tmp_path / "labels", tmp_path / "chunks", log=lambda line: None)
+    teacher.features(tmp_path / "labels", tmp_path / "chunks", log=lambda line: None, memory_layer=LAYERS - 1)
     (path,) = (tmp_path / "chunks").glob("*.safetensors")
     before = path.stat().st_mtime_ns
     lines: list[str] = []
-    teacher.features(tmp_path / "labels", tmp_path / "chunks", log=lines.append)
+    teacher.features(tmp_path / "labels", tmp_path / "chunks", log=lines.append, memory_layer=LAYERS - 1)
     assert path.stat().st_mtime_ns == before
     assert lines[0] == "0 of 1 chunks to store"
 
@@ -178,3 +188,87 @@ def test_a_label_is_json_lines(teacher, write_wav, tmp_path):
     teacher.label(find_chunks(tmp_path / "audio"), tmp_path / "labels", log=lambda line: None)
     (line,) = (tmp_path / "labels" / LABELS).read_text().splitlines()
     assert json.loads(line)["text"].startswith("")
+
+
+@pytest.mark.parametrize("layer", [0, -1, LAYERS, 21])
+def test_a_memory_layer_outside_the_decoder_is_an_error(teacher, write_wav, tmp_path, layer):
+    with pytest.raises(InputError, match=rf"memory layer is {layer}, .* between 1 and {LAYERS - 1} "):
+        check_memory_layer(layer, LAYERS)
+    write_wav("a/1.wav", 3)
+    teacher.label(find_chunks(tmp_path / "audio"), tmp_path / "labels", log=lambda line: None)
+    with pytest.raises(InputError, match="memory layer"):
+        teacher.features(tmp_path / "labels", tmp_path / "chunks", memory_layer=layer)
+    assert not (tmp_path / "chunks").exists(), "nothing is written for a layer that does not exist"
+
+
+def test_every_layer_up_to_the_last_but_one_is_allowed():
+    for layer in range(1, LAYERS):
+        check_memory_layer(layer, LAYERS)
+
+
+@pytest.mark.parametrize("layer", [3, 6])
+def test_the_deep_states_are_the_output_of_the_chosen_layer(teacher, write_wav, tmp_path, layer):
+    write_wav("a/1.wav", 3)
+    teacher.label(find_chunks(tmp_path / "audio"), tmp_path / "labels", log=lambda line: None)
+    teacher.features(tmp_path / "labels", tmp_path / "chunks", log=lambda line: None, memory_layer=layer)
+    (path,) = (tmp_path / "chunks").glob("*.safetensors")
+    item = load_file(path)
+    (label,) = read_labels(tmp_path / "labels" / LABELS)
+    wav = _wav_of(tmp_path, label["path"].split("audio/")[-1])
+    batch = teacher.inputs([wav])
+    ids = torch.cat([batch["input_ids"], torch.tensor([label["tokens"]], dtype=torch.long)], dim=1)
+    batch["input_ids"], batch["attention_mask"] = ids, torch.ones_like(ids)
+    hidden = teacher.thinker(**batch, output_hidden_states=True, use_cache=False).hidden_states
+    first = int((ids[0] == AUDIO).nonzero()[0])
+    n_audio = item["deep"].shape[0]
+    torch.testing.assert_close(
+        item["deep"].float(), hidden[layer][0, first : first + n_audio], atol=1e-2, rtol=2e-3
+    )
+
+
+def test_the_memory_layer_is_written_next_to_the_features_and_read_back(teacher, write_wav, tmp_path):
+    write_wav("a/1.wav", 3)
+    teacher.label(find_chunks(tmp_path / "audio"), tmp_path / "labels", log=lambda line: None)
+    teacher.features(tmp_path / "labels", tmp_path / "chunks", log=lambda line: None, memory_layer=5)
+    assert read_layer(tmp_path / "chunks", LAYERS) == 5
+    assert common_layer([tmp_path / "chunks"], LAYERS) == 5
+
+
+def test_a_folder_keeps_one_memory_layer(teacher, write_wav, tmp_path):
+    write_wav("a/1.wav", 3)
+    teacher.label(find_chunks(tmp_path / "audio"), tmp_path / "labels", log=lambda line: None)
+    teacher.features(tmp_path / "labels", tmp_path / "chunks", log=lambda line: None, memory_layer=5)
+    with pytest.raises(InputError, match="made with memory layer 5 and not with 6"):
+        teacher.features(tmp_path / "labels", tmp_path / "chunks", log=lambda line: None, memory_layer=6)
+    teacher.features(tmp_path / "labels", tmp_path / "chunks", log=lambda line: None, memory_layer=5)
+
+
+def test_a_folder_from_before_the_option_has_the_input_of_the_last_layer(tmp_path):
+    old = tmp_path / "old"
+    old.mkdir()
+    assert read_layer(old, 28) is None, "an empty folder has no layer yet"
+    (old / "shard000.index.json").write_text("[]")
+    assert read_layer(old, 28) == 27
+    assert common_layer([old], 28) == 27
+    claim_layer(old, 27, 28)  # the same layer is fine
+    with pytest.raises(InputError, match="made with memory layer 27 and not with 21"):
+        claim_layer(old, 21, 28)
+    chunks = tmp_path / "chunks"
+    chunks.mkdir()
+    (chunks / "a__1.wav.safetensors").write_bytes(b"")
+    assert read_layer(chunks, 28) == 27
+
+
+def test_features_folders_with_different_memory_layers_are_an_error(tmp_path):
+    first, second, old = (tmp_path / name for name in ("first", "second", "old"))
+    for folder, layer in ((first, 21), (second, 21)):
+        folder.mkdir()
+        claim_layer(folder, layer, 28)
+    assert common_layer([first, second], 28) == 21
+    old.mkdir()
+    (old / "shard000.index.json").write_text("[]")
+    with pytest.raises(InputError, match="different memory layers"):
+        common_layer([first, old], 28)
+    (second / "memory-layer.txt").write_text("14\n")
+    with pytest.raises(InputError, match="different memory layers"):
+        common_layer([first, second], 28)

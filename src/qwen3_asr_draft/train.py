@@ -27,7 +27,7 @@ from qwen3_asr_draft.errors import InputError
 from qwen3_asr_draft.evaluate import report
 from qwen3_asr_draft.model import IGNORE, Draft, DraftConfig, public_name
 from qwen3_asr_draft.qwen import load_model, middle_layers
-from qwen3_asr_draft.teacher import claim
+from qwen3_asr_draft.teacher import claim, common_layer
 
 
 @dataclass(frozen=True)
@@ -68,9 +68,14 @@ class TrainConfig:
 
 
 def new_draft(
-    base_model: str, config: TrainConfig, vocab_ids: Sequence[int] | None
+    base_model: str,
+    config: TrainConfig,
+    vocab_ids: Sequence[int] | None,
+    features: Sequence[Path] = (),
 ) -> tuple[Draft, torch.Tensor]:
-    """A draft model that starts from Qwen's last decoder layers, and Qwen's token embedding."""
+    """A draft model that starts from Qwen's last decoder layers, and Qwen's token embedding.
+
+    Its "deep" memory comes from the layer the `features` folders were made with (see `common_layer`)."""
     model = load_model(base_model, torch.float32)
     text = model.config.thinker_config.text_config
     thinker = model.thinker.model
@@ -91,7 +96,7 @@ def new_draft(
             vocab=len(vocab_ids) if vocab_ids else 0,
             rope_theta=float(text.rope_theta) if config.rope else 0.0,
             memory=config.memory,
-            memory_layer=int(text.num_hidden_layers) - 1,
+            memory_layer=common_layer(features, len(layers)),
             base_model=public_name(base_model),
         )
     )
@@ -143,7 +148,8 @@ def train(
     When that file exists the run continues from it and skips the shards it has done.
 
     Args:
-        features: The folders `features` wrote. With several, their shards are mixed.
+        features: The folders `features` wrote. With several, their shards are mixed, so they have to hold
+            the same memory layer.
     """
     torch.manual_seed(config.seed)
     out = Path(out)
@@ -165,7 +171,7 @@ def train(
     steps = sum(counts)
     named = held_out(features)
     vocab_ids = most_frequent_tokens(where, config.vocab) if config.vocab else None
-    draft, words = new_draft(base_model, config, vocab_ids)
+    draft, words = new_draft(base_model, config, vocab_ids, features)
     draft, words = draft.to(device), words.to(device)
     if vocab_ids:
         draft.set_vocab(vocab_ids)
