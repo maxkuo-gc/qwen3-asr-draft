@@ -15,6 +15,8 @@ All on an NVIDIA GeForce RTX 3060 Ti with 8 GB, under WSL2. Put `features` on an
 
 Disk space, as an estimate: one chunk of 30 seconds has about 390 audio positions, so for the 0.6B model (width 1,024) the audio, the hidden states at the audio positions and the states of the answer come to roughly 2.5 MB, and to roughly 5 MB for the 1.7B model (width 2,048). `features` writes them twice, once as one file per chunk in `features/chunks` and once as shards. When `features` is done you can delete `features/chunks`; `train` reads only the shards. Measured for 56,731 chunks of 1 to 30 seconds: 25 GB for the 0.6B model and 49 GB for the 1.7B model, per copy.
 
+`features --memory-layer` picks the layer of Qwen whose output at the audio positions the draft model reads; the default is 21. `train` takes it from the features folder, and the code that runs the draft model reads it from `config.json`.
+
 Check the setup first with a few minutes of audio and `--epochs 2`. Such a short run shows only that everything works: the draft model is of no use yet.
 
 ## How much audio you need
@@ -46,7 +48,7 @@ The added audio helped mostly where it matched: Common Voice 19 test shares the 
 | `--blocks` | 1 | Blocks of the draft model. Each starts as a copy of one of Qwen's last decoder layers. |
 | `--vocab` | 32768 | The draft model picks among this many of the most frequent tokens of the transcripts. 0 for all 151,936. |
 | `--no-rope` | rope on | Without it, the blocks do not know where the audio and the token are. |
-| `--memory` | `deep` | What the blocks attend to: Qwen's hidden state at the audio positions on its way into the last layer (`deep`), or the output of the audio encoder (`aut`). |
+| `--memory` | `deep` | What the blocks attend to: Qwen's hidden state at the audio positions after the layer chosen in `features` (`deep`), or the output of the audio encoder (`aut`). |
 | `--guesses` | 5 | Tokens to guess in a row. Train more than you will use. |
 | `--budget`, `--max-chunks` | 640, 32 | A batch has at most 32 chunks and at most 640 padded positions (chunks x longest answer). The logits over the vocabulary decide the memory, so batches are filled up to a size and not to a number. |
 | `--features A B` | | Several folders can be mixed. |
@@ -69,7 +71,22 @@ Designs compared on the 0.6B model, after 3 epochs of a 6-epoch schedule (the fi
 | + Qwen's hidden states at the audio positions (`deep`) | 36.7 M | 2.86 | 2.73 |
 | 1 block, the default | 21.0 M | 2.74 | 2.54 |
 
-* **Reading Qwen's hidden states at the audio was the change that mattered.** The blocks start as copies of Qwen's last layers, which read those states and not the encoder output. With the encoder output, the draft model missed 14 to 25% of the Chinese characters Qwen was more than 95% sure of.
+* **Reading Qwen's hidden states at the audio was the change that mattered.** With the encoder output, the draft model missed 14 to 25% of the Chinese characters Qwen was more than 95% sure of.
+* **A middle-to-deep layer is better than the last one.** Later, with the default recipe (1 block, 10 epochs), we compared the layers on the 0.6B model. Tokens per round with 5 guesses, averaged over AliMeeting, AISHELL-4 test, Common Voice 19 test and AMI, and over the held-out audio, which is what the layer was chosen on:
+
+  | Memory | Seeds | Four test sets | Held-out |
+  |---|---|---|---|
+  | None (not an option) | 3 | 2.14 | 2.28 |
+  | Audio encoder output (`aut`) | 3 | 2.83 | 3.18 |
+  | Layer 7 | 1 | 3.29 | 3.73 |
+  | Layer 14 | 1 | 3.39 | 3.80 |
+  | Layer 18 | 1 | 3.44 | 3.89 |
+  | Layer 21, the default | 3 (held-out: 2) | 3.44 | 3.85 |
+  | Layer 24 | 1 | 3.37 | 3.81 |
+  | Layer 27, the previous default | 3 | 3.20 | 3.62 |
+  | Layer 28 | 2 | 3.12 | 3.52 |
+
+  Layers 18 and 21 were within 0.05 of each other, and we kept 21. The block starts as a copy of Qwen's last layer either way; with a randomly initialized block, layer 27 still beat the encoder output by about 0.3 tokens per round, so the copy is not why the decoder states work.
 * **Rope helps a little on its own.**
 * **One block is almost as good as two, and on a Mac it is faster**, because every guess reads the block's weights.
 * **The 32,768-token vocabulary covers 99.9% of the transcripts it is built from** (99.94% for the 0.6B data above, 99.88% and 99.92% for the full data of the released 0.6B and 1.7B models) and makes a guess several times cheaper on a Mac, where scoring 151,936 tokens took most of the time of a guess.
@@ -78,4 +95,4 @@ Designs compared on the 0.6B model, after 3 epochs of a 6-epoch schedule (the fi
 
 ## How close is this to the released models?
 
-This package is a cleaned-up version of the scripts that trained the released models, with the same design, loss, schedule and defaults, and the same file format: the released weights load and give the same guesses. The released models were trained with the research scripts, and no full rerun with this package was compared. The main difference is that `label` uses transformers instead of vLLM, so a transcript can differ in a rare near-tie.
+This package is a cleaned-up version of the scripts that trained the released models, with the same design, loss, schedule and defaults, and the same file format: the released weights load and give the same guesses. The released models were trained with the research scripts, and no full rerun with this package was compared. The current release (layer 21) was trained on an RTX 4090 with features of layer 21; the previous release read layer 27. The main difference is that `label` uses transformers instead of vLLM, so a transcript can differ in a rare near-tie.

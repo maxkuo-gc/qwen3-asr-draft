@@ -8,26 +8,27 @@ This repository contains the complete training recipe for draft models of [Qwen3
 
 [![Qwen3-ASR-1.7B-zh-TW on an RTX 3060 Ti, without and with the draft model](docs/media/rtx3060ti-1.7b-k5.gif)](https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-draft/blob/main/demo-rtx3060ti-k5.mp4)
 
-Ten minutes of a four-person meeting from AliMeeting, a corpus not used for training, cut into 144 speech segments and replayed in real time: Qwen3-ASR-1.7B-zh-TW took 70.3 s without the draft model and 35.8 s with 5 guesses per round. 137 of the 144 segments gave identical output; in the other 7, a few words differ, because bfloat16 rounding can swap two almost tied tokens and the next words can then follow a different path. The card used 2.59 Wh and 1.30 Wh. These times include the audio encoder; the [video](https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-draft/blob/main/demo-rtx3060ti-k5.mp4) has the details.
+Ten minutes of a four-person meeting from AliMeeting, a corpus not used for training, cut into 144 speech segments and replayed in real time: Qwen3-ASR-1.7B-zh-TW took 67.7 s without the draft model and 34.4 s with 5 guesses per round. 139 of the 144 segments gave identical output; in the other 5, a few words differ, because bfloat16 rounding can swap two almost tied tokens and the next words can then follow a different path. The card used 2.53 Wh and 1.26 Wh. These times include the audio encoder; the [video](https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-draft/blob/main/demo-rtx3060ti-k5.mp4) has the details.
 
 [![Qwen3-ASR-0.6B-zh-TW on an RTX 3060 Ti, without and with the draft model](docs/media/rtx3060ti-0.6b-k5.gif)](https://huggingface.co/Maxkuo/Qwen3-ASR-0.6B-zh-TW-draft/blob/main/demo-rtx3060ti-k5.mp4)
 
-The same meeting with Qwen3-ASR-0.6B-zh-TW: 68.3 s without the draft model and 38.3 s with 5 guesses per round, 133 of the 144 segments identical (the others differ by one to four characters), 1.59 Wh and 0.97 Wh ([video](https://huggingface.co/Maxkuo/Qwen3-ASR-0.6B-zh-TW-draft/blob/main/demo-rtx3060ti-k5.mp4)).
+The same meeting with Qwen3-ASR-0.6B-zh-TW: 70.0 s without the draft model and 34.9 s with 5 guesses per round, 133 of the 144 segments identical (the others differ by one to four characters), 1.58 Wh and 0.94 Wh ([video](https://huggingface.co/Maxkuo/Qwen3-ASR-0.6B-zh-TW-draft/blob/main/demo-rtx3060ti-k5.mp4)).
 
 ## Results
 
-Decoding time of [Qwen3-ASR-0.6B-zh-TW](https://huggingface.co/Maxkuo/Qwen3-ASR-0.6B-zh-TW) and [Qwen3-ASR-1.7B-zh-TW](https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW) with their released draft models on an NVIDIA GeForce RTX 3060 Ti in bfloat16, one segment at a time, 50 segments from each of four test sets that were not used for training. Meeting segments are cut at speech boundaries (median 3.6 s for these AliMeeting segments, 17 s for AISHELL-4). Decoding time only, one run each; the audio encoder takes the same time with and without a draft model.
+Decoding time of [Qwen3-ASR-0.6B-zh-TW](https://huggingface.co/Maxkuo/Qwen3-ASR-0.6B-zh-TW) and [Qwen3-ASR-1.7B-zh-TW](https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW) with their released draft models on an NVIDIA GeForce RTX 3060 Ti in bfloat16, one segment at a time, 50 segments from each of four test sets that were not used for training and the first 100 test clips of the NTU machine learning lectures. Meeting segments are cut at speech boundaries (median 3.6 s for these AliMeeting segments, 17 s for AISHELL-4). Decoding time only, the mean of three runs after a warm-up; the audio encoder takes the same time with and without a draft model.
 
-| Test set, 50 segments | 0.6B without draft | 0.6B, 5 guesses | 1.7B without draft | 1.7B, 5 guesses |
-|---|---|---|---|---|
-| Mandarin meetings, far-field (AliMeeting) | 28.9 s | 13.3 s, **2.16x** | 28.9 s | 12.2 s, **2.37x** |
-| Mandarin meeting (AISHELL-4 test) | 56.7 s | 26.4 s, **2.15x** | 59.1 s | 22.1 s, **2.67x** |
-| English meetings (AMI) | 18.1 s | 9.9 s, **1.83x** | 17.7 s | 8.0 s, **2.22x** |
-| Taiwan Mandarin, read (Common Voice 19 test) | 11.6 s | 4.6 s, **2.51x** | 12.3 s | 4.4 s, **2.81x** |
+| Test set | 0.6B, 5 guesses | 1.7B, 5 guesses | 1.7B, 7 guesses |
+|---|---|---|---|
+| Mandarin meetings, far-field (AliMeeting) | **2.43x** | **2.46x** | **2.55x** |
+| Mandarin meeting (AISHELL-4 test) | **2.57x** | **2.69x** | **2.96x** |
+| English meetings (AMI) | **1.82x** | **2.14x** | **2.16x** |
+| Taiwan Mandarin, read (Common Voice 19 test) | **2.52x** | **2.64x** | **3.12x** |
+| NTU machine learning lectures, Taiwan Mandarin with English terms (NTUML2021 test) | **2.92x** | **3.03x** | **3.40x** |
 
-On the first 100 test clips of the NTU machine learning lectures (Taiwan Mandarin with English terms, not used for training) the 0.6B model got **2.87x** (28.1 s to 9.8 s). With 7 guesses the 1.7B model gets 2.25–3.28x. 74 to 100% of the segments gave identical tokens; the others differ by a word or two where two choices are almost tied, because reading several tokens at once rounds bfloat16 numbers differently. Over all 913 AMI and 300 Common Voice sentences, the error rate with the draft model was within 0.15 points of the error rate without it, in both directions.
+These are the draft models that read Qwen's layer 21, released on 2026-12-20. Most segments gave identical tokens; the others differ by a word or two where two choices are almost tied, because reading several tokens at once rounds bfloat16 numbers differently. Over all 913 AMI and 300 Common Voice sentences, the error rate with the draft model was within 0.1 points of the error rate without it, in both directions, and with Qwen in float32 the 0.6B output was identical. With CUDA Graphs, which remove most of the fixed cost of each call, the gains were 2.0 to 3.1 times (measured with our own loop, which is not part of this package).
 
-On an Apple M5 (MLX, 8-bit Qwen, float16 draft model, the loop of [examples/mlx_try.py](examples/mlx_try.py)), 2 or 3 guesses were best and decoding got 1.6 to 2.1 times as fast for both sizes (2.2 times on the NTU lecture clips with the 0.6B model). More guesses do not pay there: reading 6 positions at once costs noticeably more than reading 4. In an engine with less overhead per round, such as vLLM, or with several segments decoded together, the gain is smaller.
+On an Apple M5 (MLX, 8-bit Qwen, float16 draft model, the loop of [examples/mlx_try.py](examples/mlx_try.py)), the previous release, which read layer 27, got 1.6 to 2.1 times with 2 or 3 guesses; the current release is being measured again. More guesses do not pay there: reading 6 positions at once costs noticeably more than reading 4. In an engine with less overhead per round, such as vLLM, or with several segments decoded together, the gain is smaller.
 
 ## Try it
 
@@ -65,9 +66,11 @@ qwen3-asr-draft try test.wav --model $MODEL --draft my-draft
 
 ## How it works
 
-After Qwen3-ASR accepts a token, the draft model gets Qwen's final decoder state at that position, the states after layers 7, 14 and 21 of its 28, the token itself, and Qwen's hidden states at the audio positions. One small block turns this into a guess for the next token, and the guess goes back in to make the one after it. A block is built like one of Qwen's decoder layers, but it has no self-attention: its attention looks only at the audio, so there is no cache. Queries and audio keys are rotated by their positions in Qwen's sequence, as Qwen does. The block starts as a copy of Qwen's last decoder layer. Tokens are picked with Qwen's own embedding matrix, restricted to the 32,768 tokens that occur most often in the transcripts: a token outside the list is never guessed, and Qwen still decides every token.
+After Qwen3-ASR accepts a token, the draft model gets Qwen's final decoder state at that position, the states after layers 7, 14 and 21 of its 28, the token itself, and Qwen's hidden states at the audio positions after layer 21. One small block turns this into a guess for the next token, and the guess goes back in to make the one after it. A block is built like one of Qwen's decoder layers, but it has no self-attention: its attention looks only at the audio, so there is no cache. Queries and audio keys are rotated by their positions in Qwen's sequence, as Qwen does. The block starts as a copy of Qwen's last decoder layer. Tokens are picked with Qwen's own embedding matrix, restricted to the 32,768 tokens that occur most often in the transcripts: a token outside the list is never guessed, and Qwen still decides every token.
 
-Every choice above is an option of `train`: `--blocks`, `--no-rope`, `--memory aut` for the output of the audio encoder instead of Qwen's hidden states, `--vocab`. The defaults are the recipe we chose. The sizes are read from the model, so the 0.6B and the 1.7B model both work.
+Which states it reads matters most. With everything else the same, the 0.6B draft model advanced 2.83 tokens per round with the audio encoder's output, 3.20 with the states entering Qwen's last layer (layer 27, our previous release) and 3.44 with layer 21 (5 guesses, averaged over four test sets, three seeds each); see the [training guide](docs/training.md#what-we-learned).
+
+Every choice above is an option: `features --memory-layer` picks the layer (21), and `train` has `--blocks`, `--no-rope`, `--memory aut` for the output of the audio encoder instead of Qwen's hidden states, and `--vocab`. The defaults are the recipe we chose. The sizes are read from the model, so the 0.6B and the 1.7B model both work.
 
 For Qwen3-ASR-0.6B the draft model has 21.0 million parameters, for 1.7B 71.3 million.
 
@@ -85,7 +88,7 @@ seen = draft.encode_audio(deep, audio_positions[None])  # once per chunk, see be
 guesses = draft.guess(states, token, 5, seen, words, pos=position)  # once per round
 ```
 
-`decode_chunk` in [speculate.py](src/qwen3_asr_draft/speculate.py) is a complete decoding loop of about 60 lines and a good place to start from. `Draft.guess` needs the states of one position (the last layer after the final norm, then layers 7, 14 and 21 as they are), the token Qwen just chose, and the position that token will have in Qwen's sequence. `deep` is Qwen's hidden state at the audio positions on its way into the last layer, and `audio_positions` are the positions of the audio in the prompt.
+`decode_chunk` in [speculate.py](src/qwen3_asr_draft/speculate.py) is a complete decoding loop of about 60 lines and a good place to start from. `Draft.guess` needs the states of one position (the last layer after the final norm, then layers 7, 14 and 21 as they are), the token Qwen just chose, and the position that token will have in Qwen's sequence. `deep` is Qwen's hidden state at the audio positions after layer `draft.config.memory_layer` (21 for the current release, 27 for the previous one), and `audio_positions` are the positions of the audio in the prompt.
 
 ## Limits
 
