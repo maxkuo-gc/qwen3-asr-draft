@@ -4,7 +4,7 @@
 
 這裡是 [Qwen3-ASR-0.6B](https://huggingface.co/Qwen/Qwen3-ASR-0.6B)、[Qwen3-ASR-1.7B](https://huggingface.co/Qwen/Qwen3-ASR-1.7B)，以及從它們微調出來的模型的完整訓練方法。訓練不需要逐字稿，草稿模型學的是 Qwen3-ASR 自己寫出來的內容。這是 [whisper-draft](https://github.com/maxkuo-gc/whisper-draft) 的 Qwen 版。
 
-[English](README.md) · [訓練說明（英文）](docs/training.md) · [技術報告（英文 PDF）](docs/EchoDraft-report.pdf) · [圖文介紹（英文）](https://huggingface.co/spaces/Maxkuo/echodraft) · 訓練好的模型：[0.6B](https://huggingface.co/Maxkuo/Qwen3-ASR-0.6B-zh-TW-draft)、[1.7B](https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-draft) · 報告的 EAGLE-3 對照組：[0.6B](https://huggingface.co/Maxkuo/Qwen3-ASR-0.6B-zh-TW-eagle3)
+[English](README.md) · [訓練說明（英文）](docs/training.md) · [技術報告（英文 PDF）](docs/EchoDraft-report.pdf) · [圖文介紹（英文）](https://huggingface.co/spaces/Maxkuo/echodraft) · 訓練好的模型：[0.6B](https://huggingface.co/Maxkuo/Qwen3-ASR-0.6B-zh-TW-draft)、[1.7B](https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-draft) · EAGLE-3 草稿模型：[0.6B](https://huggingface.co/Maxkuo/Qwen3-ASR-0.6B-zh-TW-eagle3)（報告的對照組）、[1.7B](https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-eagle3)
 
 [![Qwen3-ASR-1.7B-zh-TW 在 RTX 3060 Ti 上，不用與使用草稿模型](docs/media/rtx3060ti-1.7b-k5.gif)](https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-draft/blob/main/demo-rtx3060ti-k5.mp4)
 
