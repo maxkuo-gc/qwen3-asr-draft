@@ -28,7 +28,7 @@ Decoding time of [Qwen3-ASR-0.6B-zh-TW](https://huggingface.co/Maxkuo/Qwen3-ASR-
 
 These are the draft models that read Qwen's layer 21, released on 2026-12-20. Most segments gave identical tokens; the others differ by a word or two where two choices are almost tied, because reading several tokens at once rounds bfloat16 numbers differently. Over all 913 AMI and 300 Common Voice sentences, the error rate with the draft model was within 0.1 points of the error rate without it, in both directions, and with Qwen in float32 the 0.6B output was identical. With CUDA Graphs, which remove most of the fixed cost of each call, the gains were 2.0 to 3.1 times (measured with our own loop, which is not part of this package).
 
-On an Apple M5 (MLX, 8-bit Qwen, float16 draft model, the loop of [examples/mlx_try.py](examples/mlx_try.py)), the previous release, which read layer 27, got 1.6 to 2.1 times with 2 or 3 guesses; the current release is being measured again. More guesses do not pay there: reading 6 positions at once costs noticeably more than reading 4. In an engine with less overhead per round, such as vLLM, or with several segments decoded together, the gain is smaller.
+On an Apple M5 (a fanless MacBook Air under sustained load; MLX, 8-bit Qwen, float16 draft model, the loop of [examples/mlx_try.py](examples/mlx_try.py)), 4 guesses per round made decoding 1.54 to 2.31 times faster for 0.6B and 1.79 to 2.40 times for 1.7B. More guesses do not pay there: checking 6 positions at once costs noticeably more than checking 5. In an engine with less overhead per round, such as vLLM, or with several segments decoded together, the gain is smaller.
 
 ## Try it
 
