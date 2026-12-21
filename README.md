@@ -4,7 +4,7 @@ Make a Qwen3-ASR model write faster by training a small helper for it. The helpe
 
 This repository contains the complete training recipe for draft models of [Qwen3-ASR-0.6B](https://huggingface.co/Qwen/Qwen3-ASR-0.6B) and [Qwen3-ASR-1.7B](https://huggingface.co/Qwen/Qwen3-ASR-1.7B), and of models fine-tuned from them. You need no transcripts: the draft model learns from what Qwen3-ASR itself writes. It is the Qwen counterpart of [whisper-draft](https://github.com/maxkuo-gc/whisper-draft).
 
-[繁體中文](README.zh-TW.md) · [Training guide](docs/training.md) · [Technical report (PDF)](docs/EchoDraft-report.pdf) · [Illustrated write-up](https://huggingface.co/spaces/Maxkuo/echodraft) · Released models: [0.6B](https://huggingface.co/Maxkuo/Qwen3-ASR-0.6B-zh-TW-draft), [1.7B](https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-draft) · EAGLE-3 drafts: [0.6B](https://huggingface.co/Maxkuo/Qwen3-ASR-0.6B-zh-TW-eagle3) (the baseline of the report), [1.7B](https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-eagle3)
+[繁體中文](README.zh-TW.md) · [Training guide](docs/training.md) · [Technical report (PDF)](docs/EchoDraft-report.pdf) · [Illustrated write-up](https://huggingface.co/spaces/Maxkuo/echodraft) · Released models: [0.6B](https://huggingface.co/Maxkuo/Qwen3-ASR-0.6B-zh-TW-draft), [1.7B](https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-draft) · EAGLE-3 baselines of the report: [0.6B](https://huggingface.co/Maxkuo/Qwen3-ASR-0.6B-zh-TW-eagle3), [1.7B](https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-eagle3)
 
 [![Qwen3-ASR-1.7B-zh-TW on an RTX 3060 Ti, without and with the draft model](docs/media/rtx3060ti-1.7b-k5.gif)](https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-draft/blob/main/demo-rtx3060ti-k5.mp4)
 
